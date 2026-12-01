@@ -92,9 +92,10 @@ class DM3App(rumps.App):
         )
 
         # Keep references to items we update dynamically
-        self._status_item  = self.menu['_status']
-        self._enable_item  = self.menu['_enable']
-        self._trim_item    = self.menu['_trim_label']
+        self._status_item        = self.menu['_status']
+        self._enable_item        = self.menu['_enable']
+        self._trim_item          = self.menu['_trim_label']
+        self._login_item         = self.menu['_launch_at_login']
 
         # Per-channel offsets (send − fader), computed at each sync.
         # Preserves whatever relative level the user has dialled in on the mixer.
@@ -128,6 +129,8 @@ class DM3App(rumps.App):
             rumps.MenuItem('Set Trim…', callback=self.set_trim),
             None,
             rumps.MenuItem('Re-sync Now', callback=self.resync_now),
+            None,
+            rumps.MenuItem('_launch_at_login', callback=self.toggle_launch_at_login),
             None,
             rumps.MenuItem('Quit', callback=rumps.quit_application),
         ]
@@ -200,6 +203,10 @@ class DM3App(rumps.App):
         db = self.cfg['trim_offset'] / 100
         self._trim_item.title = f'Sub Trim: {db:+.1f} dB'
 
+        # Launch at login
+        self._login_item.title = 'Launch at Login'
+        self._login_item.state = 1 if self._login_enabled() else 0
+
     # ── Callbacks ────────────────────────────────────────────────────────────
 
     def toggle_enable(self, _):
@@ -236,6 +243,44 @@ class DM3App(rumps.App):
                 self._refresh_ui()
             except ValueError:
                 rumps.alert('Invalid value', f'"{r.text}" is not a number.')
+
+    # ── Launch at login ──────────────────────────────────────────────────────
+
+    @staticmethod
+    def _launchagent_path():
+        return os.path.expanduser('~/Library/LaunchAgents/com.local.dm3-fader-follow.plist')
+
+    @staticmethod
+    def _launchagent_source():
+        # When running as a .app bundle, the plist is in Resources.
+        # Fall back to the script directory for dev runs.
+        bundle = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        resources = os.path.join(bundle, 'Resources', 'com.local.dm3-fader-follow.plist')
+        if os.path.exists(resources):
+            return resources
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            'com.local.dm3-fader-follow.plist')
+
+    def _login_enabled(self):
+        return os.path.exists(self._launchagent_path())
+
+    def toggle_launch_at_login(self, _):
+        if self._login_enabled():
+            os.system(f'launchctl unload "{self._launchagent_path()}" 2>/dev/null')
+            try:
+                os.remove(self._launchagent_path())
+            except OSError:
+                pass
+        else:
+            src = self._launchagent_source()
+            if not os.path.exists(src):
+                rumps.alert('Not found', 'LaunchAgent plist not found in app bundle.')
+                return
+            import shutil
+            os.makedirs(os.path.dirname(self._launchagent_path()), exist_ok=True)
+            shutil.copy(src, self._launchagent_path())
+            os.system(f'launchctl load "{self._launchagent_path()}"')
+        self._refresh_ui()
 
     def add_scene(self, _):
         w = rumps.Window(

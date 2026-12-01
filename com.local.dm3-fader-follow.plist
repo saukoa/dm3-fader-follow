@@ -7,8 +7,7 @@
 
     <key>ProgramArguments</key>
     <array>
-        <string>/opt/homebrew/bin/python3.11</string>
-        <string>/Users/timhancock/dm3-menubar.py</string>
+        <string>/Applications/DM3 Fader Follow.app/Contents/MacOS/DM3 Fader Follow</string>
     </array>
 
     <key>RunAtLoad</key>
