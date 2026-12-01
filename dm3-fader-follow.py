@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/opt/homebrew/bin/python3.11
 """
 DM3 Fader Follower
 Mirrors faders to Mix 1 (sub) via Yamaha RCP on port 49280:
