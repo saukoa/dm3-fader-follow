@@ -362,6 +362,8 @@ class DM3App(rumps.App):
             try:
                 log.info(f'Connecting to {DM3_IP}:{DM3_PORT}…')
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPALIVE, 10)
                 sock.settimeout(10)
                 sock.connect((DM3_IP, DM3_PORT))
                 sock.settimeout(None)
